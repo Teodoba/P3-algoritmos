@@ -1,247 +1,48 @@
-#include <stdlib.h>
 #include <stdio.h>
-#include <limits.h>
+#include <stdlib.h>
+#include <time.h>
+#include <sys/time.h>
+#include <math.h>
+#include "monticulo.h"
+#include "grafo.h"
 
-#define INFINITO INT_MAX /* de <limits.h> */
-#define PESO_MAX 1000
+typedef int (*func_grafo)(matriz, int, int);
+typedef double (*func_cota)(int);
 
-typedef int ** matriz;
-typedef struct nodo { /* nodo de una lista de adyacencia */
-int vertice;
-int peso;
-struct nodo *sig;
-} nodo;
-
-typedef nodo ** listas; /* listas[v]: adyacentes de v */
-typedef struct {
-int u, v, peso;
-} arista;
-
-typedef struct {
-int ultimo; /* -1 si el montículo está vacío */
-int tamMax;
-arista *vector;
-} monticulo;
-
-void inicializarMonticulo(monticulo *m, int tamMax) { /* vacío */
-m->ultimo = -1;
-m->tamMax = tamMax;
-m->vector = malloc(tamMax*sizeof(arista));
+void inicializar_semilla(void) {
+    srand(time(NULL));
 }
 
-void liberarMonticulo(monticulo *m) {
-free(m->vector);
-m->vector = NULL;
-m->ultimo = -1;
-}
-
-int monticuloVacio(monticulo *m) {
-return m->ultimo == -1;
-}
-
-static void intercambiar(arista *a, arista *b) {
-arista tmp = *a;
-*a = *b;
-*b = tmp;
-}
-
-static void flotar(monticulo *m, int i) {
-while (i > 0 && m->vector[(i-1)/2].peso > m->vector[i].peso) {
-intercambiar(&m->vector[(i-1)/2], &m->vector[i]);
-i = (i-1)/2;
-}
-}
-
-static void hundir(monticulo *m, int i) {
-    int hijoIzq, hijoDer, menor;
-    do {
-        hijoIzq = 2 * i + 1;
-        hijoDer = 2 * i + 2;
-        menor = i;
-
-        if (hijoIzq <= m->ultimo && m->vector[hijoIzq].peso < m->vector[menor].peso) {
-            menor = hijoIzq;
-        }
-        if (hijoDer <= m->ultimo && m->vector[hijoDer].peso < m->vector[menor].peso) {
-            menor = hijoDer;
-        }
-        if (menor != i) {
-            intercambiar(&m->vector[i], &m->vector[menor]);
-            i = menor;
-        } else {
-            break;
-        }
-    } while (1);
-}
-
-void insertar(arista x, monticulo *m) {
-if (m->ultimo == m->tamMax-1) {
-fprintf(stderr, "Error: montículo lleno\n");
-exit(EXIT_FAILURE);
-}
-m->ultimo++;
-m->vector[m->ultimo] = x;
-flotar(m, m->ultimo);
-}
-
-arista eliminarMin(monticulo *m) {
-arista x;
-if (monticuloVacio(m)) {
-fprintf(stderr, "Error: montículo vacío\n");
-exit(EXIT_FAILURE);
-}
-x = m->vector[0];
-m->vector[0] = m->vector[m->ultimo];
-m->ultimo--;
-if (m->ultimo >= 0)
-hundir(m, 0);
-return x;
-}
-
-void primListas(listas l, int n, int numAristas, arista arbol[]) {
-    monticulo M;
-    int *enB = malloc(n * sizeof(int));
-    int i, numAristasArbol = 0;
-    nodo *aux;
-    arista a, nueva;
-
-    inicializarMonticulo(&M, numAristas);
-
-    for (i = 1; i < n; i++) {
-        enB[i] = 0;
+double microsegundos(void) {
+    struct timeval t;
+    if (gettimeofday(&t, NULL) < 0) {
+        return 0.0;
     }
-    enB[0] = 1; // B := {0}
-
-    for (aux = l[0]; aux != NULL; aux = aux->sig) {
-        a.u = 0;
-        a.v = aux->vertice;
-        a.peso = aux->peso;
-        insertar(a, &M);
-    }
-
-    while (numAristasArbol < n - 1) { // bucle voraz
-        a = eliminarMin(&M); // a = (u, v, peso)
-        if (!enB[a.v]) {
-            enB[a.v] = 1; // añadir v a B
-            arbol[numAristasArbol++] = a; // T := T ∪ {a}
-            for (aux = l[a.v]; aux != NULL; aux = aux->sig) {
-                if (!enB[aux->vertice]) {
-                    nueva.u = a.v;
-                    nueva.v = aux->vertice;
-                    nueva.peso = aux->peso;
-                    insertar(nueva, &M);
-                }
-            }
-        }
-    }
-
-    free(enB);
-    liberarMonticulo(&M);
+    return (t.tv_usec + t.tv_sec * 1000000.0);
 }
 
-//..
-
-listas matrizAListas(matriz m, int n) {
-    int i, j;
-    nodo *nuevo;
-    listas l = malloc(n * sizeof(nodo *));
-    if (l == NULL) return NULL;
-
-    for (i = 0; i < n; i++) {
-        l[i] = NULL;
-        for (j = 0; j < n; j++) {
-            if (i != j && m[i][j] != INFINITO) {
-                nuevo = malloc(sizeof(nodo));
-                nuevo->vertice = j;
-                nuevo->peso = m[i][j];
-                nuevo->sig = l[i];
-                l[i] = nuevo;
-            }
-        }
-    }
-    return l;
+double cota_sub_disperso(int n) {
+    return n;
 }
 
-void liberarListas(listas l, int n) {
-    int i;
-    nodo *aux, *borrar;
-    for (i = 0; i < n; i++) {
-        aux = l[i];
-        while (aux != NULL) {
-            borrar = aux;
-            aux = aux->sig;
-            free(borrar);
-        }
-    }
-    free(l);
+double cota_ajust_disperso(int n) {
+    return n * log(n);
 }
 
-//
-
-
-matriz crearMatriz(int n) {
-int i;
-matriz aux;
-if ((aux = malloc(n*sizeof(int *))) == NULL)
-return NULL;
-for (i=0; i<n; i++)
-if ((aux[i] = malloc(n*sizeof(int))) == NULL)
-return NULL;
-return aux;
+double cota_sobre_disperso(int n) {
+    return n * n;
 }
 
-void liberarMatriz(matriz m, int n) {
-int i;
-for (i=0; i<n; i++)
-free(m[i]);
-free(m);
+double cota_sub_denso(int n) {
+    return n * n;
 }
 
-/* Matriz de adyacencia de un grafo dado por su lista de aristas {u, v, peso} */
-void iniMatrizAristas(matriz m, int n, int numAristas, int aristas[][3]) {
-int i, j;
-for (i=0; i<n; i++)
-for (j=0; j<n; j++)
-m[i][j] = (i == j) ? 0 : INFINITO;
-for (i=0; i<numAristas; i++)
-m[aristas[i][0]][aristas[i][1]] = m[aristas[i][1]][aristas[i][0]] =
-aristas[i][2];
+double cota_ajust_denso(int n) {
+    return n * n * log(n);
 }
 
-/* Grafo completo con pesos en [1..PESO_MAX]. Devuelve el nº de aristas */
-int iniGrafoDenso(matriz m, int n) {
-int i, j;
-for (i=0; i<n; i++) {
-m[i][i] = 0;
-for (j=i+1; j<n; j++)
-m[i][j] = m[j][i] = rand() % PESO_MAX + 1;
-}
-return n*(n-1)/2;
-}
-
-/* Grafo conexo con k*n aristas: un árbol aleatorio más aristas
-aleatorias. Devuelve el número de aristas */
-int iniGrafoDisperso(matriz m, int n, int k) {
-int i, j, u, v, numAristas = 0, maxAristas = n*(n-1)/2;
-for (i=0; i<n; i++)
-for (j=0; j<n; j++)
-m[i][j] = (i == j) ? 0 : INFINITO;
-for (v=1; v<n; v++) {
-u = rand() % v;
-m[u][v] = m[v][u] = rand() % PESO_MAX + 1;
-numAristas++;
-}
-if (k*n < maxAristas)
-maxAristas = k*n;
-while (numAristas < maxAristas) {
-u = rand() % n;
-v = rand() % n;
-if (u != v && m[u][v] == INFINITO) {
-m[u][v] = m[v][u] = rand() % PESO_MAX + 1;
-numAristas++;
-}
-}
-return numAristas;
+double cota_sobre_denso(int n) {
+    return pow(n, 2.5);
 }
 
 void imprimirArbol(arista arbol[], int n) {
@@ -253,33 +54,32 @@ void imprimirArbol(arista arbol[], int n) {
     printf("\npeso: %d\n\n", pesoTotal);
 }
 
-void testEjemplos() {
-    int n1 = 7, m1 = 12;
+void testEjemplos(void) {
+    int n1 = 7, m1 = 12, n2 = 5, m2 = 10;
     int e1[12][3] = {
         {0,1,1}, {1,2,2}, {3,4,3}, {5,6,3}, {0,3,4}, {1,4,4},
         {3,6,4}, {2,4,5}, {1,3,6}, {2,5,6}, {4,6,7}, {4,5,8}
     };
-
-    int n2 = 5, m2 = 10;
     int e2[10][3] = {
         {0,1,1}, {1,2,2}, {3,4,3}, {0,3,4}, {1,4,5},
         {2,4,5}, {1,3,6}, {0,4,7}, {0,2,8}, {2,3,9}
     };
+    matriz mat1, mat2;
+    listas l1, l2;
+    arista arbol1[6], arbol2[4];
 
-    matriz mat1 = crearMatriz(n1);
+    mat1 = crearMatriz(n1);
     iniMatrizAristas(mat1, n1, m1, e1);
-    listas l1 = matrizAListas(mat1, n1);
-    arista arbol1[n1 - 1];
+    l1 = matrizAListas(mat1, n1);
     primListas(l1, n1, m1, arbol1);
     printf("Ejemplo 1\nPrim con listas y montículo:\n");
     imprimirArbol(arbol1, n1);
     liberarListas(l1, n1);
     liberarMatriz(mat1, n1);
 
-    matriz mat2 = crearMatriz(n2);
+    mat2 = crearMatriz(n2);
     iniMatrizAristas(mat2, n2, m2, e2);
-    listas l2 = matrizAListas(mat2, n2);
-    arista arbol2[n2 - 1];
+    l2 = matrizAListas(mat2, n2);
     primListas(l2, n2, m2, arbol2);
     printf("Ejemplo 2\nPrim con listas y montículo:\n");
     imprimirArbol(arbol2, n2);
@@ -287,7 +87,130 @@ void testEjemplos() {
     liberarMatriz(mat2, n2);
 }
 
-int main() {
+void imprimirMonticulo(monticulo m) {
+    int i;
+    for (i = 0; i <= m.ultimo; i++) {
+        printf("%d ", m.vector[i].peso);
+    }
+    printf("\n");
+}
+
+void testInsercion(monticulo *m, arista *datos, int tamMax, int numDatos) {
+    int i;
+    inicializarMonticulo(m, tamMax);
+    for (i = 0; i < numDatos; i++) {
+        insertar(datos[i], m);
+    }
+    printf("Inserción de aristas en montículo:\n");
+    imprimirMonticulo(*m);
+}
+
+void testBorrado(monticulo *m) {
+    arista min;
+    printf("Eliminación de las aristas de peso mínimo del montículo:\n");
+    while (!monticuloVacio(m)) {
+        min = eliminarMin(m);
+        printf("(%d, %d, %d)\n", min.u, min.v, min.peso);
+        imprimirMonticulo(*m);
+    }
+}
+
+void testVacio(monticulo *m, int tamMax) {
+    inicializarMonticulo(m, tamMax);
+    printf("Comprobación de montículo vacío:\n");
+    if (monticuloVacio(m)) {
+        printf("funcionamiento correcto\n");
+    } else {
+        printf("funcionamiento incorrecto\n");
+    }
+    liberarMonticulo(m);
+}
+
+void testMonticulo(void) {
+    monticulo m, vacio;
+    arista datos[7] = {
+        {0, 1, 8}, {1, 2, 3}, {2, 3, 5}, {3, 4, 1},
+        {0, 4, 3}, {1, 3, 7}, {2, 4, 2}
+    };
+    testInsercion(&m, datos, 7, 7);
+    testBorrado(&m);
+    liberarMonticulo(&m);
+    testVacio(&vacio, 7);
+}
+
+double calcular_tiempo(func_grafo tipoGrafo, int n,
+                       int k_disperso, int *prom) {
+    int j, k = 1000, numAristas;
+    double a, d, t;
+    matriz m;
+    listas l;
+    arista *arbol;
+
+    *prom = 0;
+    m = crearMatriz(n);
+    numAristas = tipoGrafo(m, n, k_disperso);
+    arbol = malloc(sizeof(arista) * (n - 1));
+    l = matrizAListas(m, n);
+    liberarMatriz(m, n);
+
+    a = microsegundos();
+    primListas(l, n, numAristas, arbol);
+    d = microsegundos();
+    t = d - a;
+    if (t < 500) {
+        *prom = 1;
+        a = microsegundos();
+        for (j = 0; j < k; j++) {
+            primListas(l, n, numAristas, arbol);
+        }
+        d = microsegundos();
+        t = (d - a) / k;
+    }
+    liberarListas(l, n);
+    free(arbol);
+    return t;
+}
+
+void medir_prim(func_grafo tipoGrafo, int k_disperso, const char *tit,
+                int n_min, int n_max, func_cota f_sub, const char *nom_sub,
+                func_cota f_aj, const char *nom_aj,
+                func_cota f_sob, const char *nom_sob) {
+    int i, rep, prom;
+    double t, sub, aj, sob;
+
+    for (rep = 0; rep < 3; rep++) {
+        printf("\n%s\n", tit);
+        printf("%15s%15s%18s%20s%22s\n",
+               "n", "t(n)", nom_sub, nom_aj, nom_sob);
+        for (i = n_min; i <= n_max; i *= 2) {
+            t = calcular_tiempo(tipoGrafo, i, k_disperso, &prom);
+            sub = t / f_sub(i);
+            aj  = t / f_aj(i);
+            sob = t / f_sob(i);
+            if (prom) {
+                printf("%5s%10d%15.4f%18.8f%20.8f%22.8f\n",
+                       "(*)", i, t, sub, aj, sob);
+            } else {
+                printf("%15d%15.4f%18.8f%20.8f%22.8f\n",
+                       i, t, sub, aj, sob);
+            }
+        }
+    }
+}
+
+int main(void) {
+    inicializar_semilla();
+    testMonticulo();
     testEjemplos();
+
+    medir_prim(iniGrafoDisperso, 4, "Algoritmo de Prim con grafo disperso",
+               250, 8000, cota_sub_disperso, "t(n)/n",
+               cota_ajust_disperso, "t(n)/(n*log(n))",
+               cota_sobre_disperso, "t(n)/n^2");
+
+    medir_prim(iniDenso, 0, "Algoritmo de Prim con grafo denso",
+               100, 3200, cota_sub_denso, "t(n)/n^2",
+               cota_ajust_denso, "t(n)/(n^2*log(n))",
+               cota_sobre_denso, "t(n)/n^2.5");
     return 0;
 }
