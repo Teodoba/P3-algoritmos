@@ -18,8 +18,8 @@ typedef nodo **listas; /* listas[v]: adyacentes de v */
 matriz crearMatriz(int);
 void liberarMatriz(matriz, int);
 void iniMatrizAristas(matriz, int, int, int [][3]);
-int iniGrafoDenso(matriz, int);
 int iniGrafoDisperso(matriz, int, int);
+int iniDenso(matriz , int , int );
 
 listas matrizAListas(matriz, int);
 void liberarListas(listas, int);

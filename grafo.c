@@ -51,9 +51,9 @@ int iniGrafoDisperso(matriz m, int n, int k) {
         for (j=0; j<n; j++)
             m[i][j] = (i == j) ? 0 : INFINITO;
     for (v=1; v<n; v++) {
-    u = rand() % v;
-    m[u][v] = m[v][u] = rand() % PESO_MAX + 1;
-    numAristas++;
+        u = rand() % v;
+        m[u][v] = m[v][u] = rand() % PESO_MAX + 1;
+        numAristas++;
     }
     if (k*n < maxAristas)
         maxAristas = k*n;
@@ -66,6 +66,11 @@ int iniGrafoDisperso(matriz m, int n, int k) {
         }
     }
     return numAristas;
+}
+
+int iniDenso(matriz m, int n, int k){
+    (void)k;
+    return iniGrafoDenso(m,n);
 }
 
 listas matrizAListas(matriz m, int n){

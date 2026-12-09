@@ -1,6 +1,48 @@
 #include <stdio.h>
+#include <stdlib.h>
+#include <time.h>
+#include <sys/time.h>
+#include <math.h>
 #include "monticulo.h"
 #include "grafo.h"
+
+typedef int (*func_grafo)(matriz, int, int);
+typedef double (*func_cota)(int);
+
+void inicializar_semilla(void) {
+    srand(time(NULL));
+}
+
+double microsegundos(void) {
+    struct timeval t;
+    if (gettimeofday(&t, NULL) < 0)
+        return 0.0;
+    return (t.tv_usec + t.tv_sec * 1000000.0);
+}
+
+double cota_sub_disperso(int n){
+    return n;
+}
+
+double cota_ajust_disperso(int n){
+    return n*log(n);
+}
+
+double cota_sobre_disperso(int n){
+    return n*n;
+}
+
+double cota_sub_denso(int n){
+    return n*n;
+}
+
+double cota_ajust_denso(int n){
+    return n*n*log(n);
+}
+
+double cota_sobre_denso(int n){
+    return pow(n,2.5);
+}
 
 void imprimirArbol(arista arbol[], int n) {
     int i, pesoTotal = 0;
@@ -45,7 +87,138 @@ void testEjemplos() {
     liberarMatriz(mat2, n2);
 }
 
+void imprimirMonticulo(monticulo m){
+    int i;
+    for(i=0;i<=m.ultimo;i++){
+        printf("%d ",m.vector[i].peso);
+    }
+    printf("\n");
+}
+
+void testInsercion(monticulo *m, arista *datos, int tamMax, int numDatos){
+    int i;
+    inicializarMonticulo(m,tamMax);
+    for(i=0;i<numDatos;i++){
+        insertar(datos[i],m);
+    }
+    printf("Inserción de aristas en montículo:\n");
+    imprimirMonticulo(*m);
+}
+
+void testBorrado(monticulo *m){
+    arista min;
+    printf("Eliminación de las aristas de peso mínimo del montículo:\n");
+    while(!monticuloVacio(m)){
+        min = eliminarMin(m);
+        printf("(%d, %d, %d)\n",min.u,min.v,min.peso);
+        imprimirMonticulo(*m);
+    }    
+}
+
+void testVacio(monticulo *m, int tamMax){
+    inicializarMonticulo(m,tamMax);
+    printf("Comprobación de montículo vacío:\n");
+    if(monticuloVacio(m))
+        printf("funcionamiento correcto\n");
+    
+    else printf("funcionamiento incorrecto\n");
+    liberarMonticulo(m);
+}
+
+
+void testMonticulo(){ 
+    monticulo m;
+    monticulo vacio;
+    arista datos[7] = {
+        {0, 1, 8},
+        {1, 2, 3},
+        {2, 3, 5},
+        {3, 4, 1},
+        {0, 4, 3},
+        {1, 3, 7},
+        {2, 4, 2}
+    };
+    
+    testInsercion(&m,datos,7,7);
+    testBorrado(&m);
+    liberarMonticulo(&m);
+    testVacio(&vacio,7);
+}
+
+double calcular_tiempo(func_grafo tipoGrafo,
+                       int n, int k_disperso,int *prom) {
+    int j, k, numAristas;
+    double a, d, t;
+    matriz m;
+    listas l;
+    arista *arbol;
+    k = 1000;
+    *prom = 0;
+    m = crearMatriz(n);
+    numAristas = tipoGrafo(m, n,k_disperso);
+    arbol = malloc(sizeof(arista)*(n-1));
+    l = matrizAListas(m,n);
+    liberarMatriz(m,n);
+    
+    a = microsegundos();
+    primListas(l, n, numAristas, arbol);
+    d = microsegundos();
+    t = d - a;
+    if (t < 500) {
+        *prom = 1;
+        a = microsegundos();
+        for (j = 0; j < k; j++) {
+            primListas(l, n, numAristas, arbol);
+        }
+        d = microsegundos();
+        t = (d - a)/k;
+    }
+    liberarListas(l,n);
+    free(arbol);
+    return t;
+}
+
+void medir_prim(func_grafo tipoGrafo, int k_disperso,
+                const char *tit, int n_min, int n_max,
+                func_cota f_sub, const char *nom_sub,
+                func_cota f_aj,  const char *nom_aj,
+                func_cota f_sob, const char *nom_sob) {
+    int i, rep, prom;
+    double t, sub, aj, sob;
+
+    for (rep = 0; rep < 3; rep++) {
+        printf("\n%s\n", tit);
+        printf("%15s%15s%18s%20s%22s\n", "n", "t(n)", nom_sub, nom_aj, nom_sob);
+
+        for (i = n_min; i <= n_max; i = i * 2) {
+            t = calcular_tiempo(tipoGrafo, i, k_disperso, &prom);
+            sub = t / f_sub(i);
+            aj  = t / f_aj(i);
+            sob = t / f_sob(i);
+
+            if (prom) {
+                printf("%5s%10d%15.4f%18.8f%20.8f%22.8f\n",
+                       "(*)", i, t, sub, aj, sob);
+            } else {
+                printf("%15d%15.4f%18.8f%20.8f%22.8f\n",
+                       i, t, sub, aj, sob);
+            }
+        }
+    }
+}
+
 int main(){
+    inicializar_semilla();
+    testMonticulo();
     testEjemplos();
+    //mediciones algoritmo de Prim con grafo disperso
+    medir_prim(iniGrafoDisperso,4,"Algoritmo de Prim con grafo disperso"
+        ,250, 8000,cota_sub_disperso,"t(n)/n", cota_ajust_disperso,
+    "t(n)/(n*log(n))",cota_sobre_disperso,"t(n)/n^2");
+
+    //mediciones algoritmo de Prim con grafo denso
+    medir_prim(iniDenso,0,"Algoritmo de Prim con grafo denso"
+        ,100, 3200,cota_sub_denso,"t(n)/n^2", cota_ajust_denso,
+    "t(n)/(n^2*log(n))",cota_sobre_denso, "t(n)/n^2.5");
     return 0;
 }

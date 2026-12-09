@@ -56,7 +56,7 @@ void insertar(arista x, monticulo *m) {
     m->ultimo++;
     m->vector[m->ultimo] = x;
     flotar(m, m->ultimo);
-    }
+}
 
 arista eliminarMin(monticulo *m) {
     arista x;
@@ -68,6 +68,6 @@ arista eliminarMin(monticulo *m) {
     m->vector[0] = m->vector[m->ultimo];
     m->ultimo--;
     if (m->ultimo >= 0)
-    hundir(m, 0);
+        hundir(m, 0);
     return x;
 }
