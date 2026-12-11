@@ -209,7 +209,7 @@ int main(void) {
                cota_sobre_disperso, "t(n)/n^2");
 
     medir_prim(iniDenso, 0, "Algoritmo de Prim con grafo denso",
-               100, 3200, cota_sub_denso, "t(n)/n^2",
+               200, 6400, cota_sub_denso, "t(n)/n^2",
                cota_ajust_denso, "t(n)/(n^2*log(n))",
                cota_sobre_denso, "t(n)/n^2.5");
     return 0;
