@@ -1,7 +1,7 @@
 ==============================================================================
   PRÁCTICA 3: ÁRBOL EXPANDIDO MÍNIMO - ALGORITMO DE PRIM
 ==============================================================================
-Autores: Cristian Bruguera Pereiro, Teo Domínguez Barreiro
+Autores: Cristian Bruguera Pereiro, Teo Domínguez Barreiro, André Bazán Osorio
          
 
 
