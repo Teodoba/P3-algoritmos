@@ -1,0 +1,198 @@
+==============================================================================
+  PRÁCTICA 3: ÁRBOL EXPANDIDO MÍNIMO - ALGORITMO DE PRIM
+==============================================================================
+
+
+1. INTRODUCCIÓN
+------------------------------------------------------------------------------
+
+En este informe comprobamos empíricamente la eficiencia del algoritmo de Prim
+para obtener el árbol expandido mínimo de un grafo no dirigido y conexo,
+implementado en C mediante listas de adyacencia y un montículo de mínimos de
+aristas.
+
+En primer lugar validamos el correcto funcionamiento de las operaciones del
+montículo por separado y comprobamos que el algoritmo devuelve árboles de
+peso mínimo en dos grafos de ejemplo conocidos.
+
+Posteriormente medimos únicamente el tiempo de ejecución de la función
+primListas (sin incluir la generación de la matriz ni su conversión a listas)
+para dos tipos de grafos generados aleatoriamente:
+  - Grafos dispersos con m = 4n aristas.
+  - Grafos densos completos con m = n(n-1)/2 aristas.
+
+Para cada caso elaboramos una tabla siguiendo una progresión geométrica de
+razón 2, junto con una cota subestimada, una cota ajustada y una cota
+sobrestimada.
+
+
+2. CARACTERÍSTICAS DEL DISPOSITIVO EMPLEADO
+------------------------------------------------------------------------------
+
+  - Procesador:        12th Gen Intel(R) Core(TM) i5-12500H
+  - Sistema Operativo: Ubuntu 24.04.4 LTS
+  - Memoria RAM:       16,0 GiB
+  - Compilador:        gcc con opciones -Wall -Wextra -lm
+
+
+3. VALIDACIÓN DEL MONTÍCULO Y DEL ALGORITMO
+------------------------------------------------------------------------------
+
+Antes de medir tiempos se verificó que las operaciones de inserción,
+eliminación del mínimo y comprobación de montículo vacío funcionan
+correctamente, y que Prim obtiene los árboles expandidos mínimos esperados
+en los dos grafos propuestos en el enunciado (pesos totales 17 y 10):
+
+  Inserción de aristas en montículo:
+  1 3 2 8 3 7 5
+
+  Eliminación de las aristas de peso mínimo del montículo:
+  (3, 4, 1) -> 2 3 5 8 3 7
+  (2, 4, 2) -> 3 3 5 8 7
+  (1, 2, 3) -> 3 7 5 8
+  (0, 4, 3) -> 5 7 8
+  (2, 3, 5) -> 7 8
+  (1, 3, 7) -> 8
+  (0, 1, 8) -> (vacío)
+
+  Comprobación de montículo vacío:
+  funcionamiento correcto
+
+  Ejemplo 1 - Prim con listas y montículo:
+  (0,1,1) (1,2,2) (1,4,4) (4,3,3) (3,6,4) (6,5,3)
+  peso: 17
+
+  Ejemplo 2 - Prim con listas y montículo:
+  (0,1,1) (1,2,2) (0,3,4) (3,4,3)
+  peso: 10
+
+
+4. LEYENDA Y CRITERIOS DE MEDICIÓN
+------------------------------------------------------------------------------
+
+Leyenda de las tablas:
+  - Unidad de tiempo utilizada: microsegundos (10^-6 s).
+  - (*): indica que, al ser el tiempo obtenido inferior a 500 microsegundos,
+         se ha ejecutado un bucle de k = 1000 iteraciones sobre el mismo
+         grafo para calcular el tiempo medio por ejecución.
+  - (@): indica un valor anómalo explicado en el análisis.
+
+Elección de los tamaños de n:
+  - En grafos dispersos (m = 4n) se tomaron valores desde n = 250 hasta
+    n = 8000 (6 filas), donde el consumo de memoria de las listas es reducido
+    (apenas ~1 MB para n = 8000) y la matriz de adyacencia ocupa ~256 MB.
+
+  - En grafos densos (m = n(n-1)/2) se tomaron valores desde n = 200 hasta
+    n = 6400 (6 filas). Se descartó empezar en n = 100 porque su tiempo
+    (< 500 us) activaba el bucle de 1000 repeticiones y distorsionaba la
+    primera fila por efecto de caché. Como cota superior se fijó n = 6400,
+    ya que las listas almacenan n(n-1) nodos (~655 MB) más la matriz
+    (~164 MB) y el montículo (~49 MB), manteniéndose dentro de la RAM
+    disponible sin recurrir a memoria de intercambio.
+
+Tratamiento de mediciones anómalas:
+  - Para evitar interferencias del sistema operativo se realizaron tres
+    series completas de mediciones por cada tipo de grafo, descartando
+    aquellas ejecuciones puntuales afectadas por interrupciones externas
+    (como un pico anómalo de 616.0000 us registrado en n = 250 en una de
+    las pasadas de grafo disperso que impidió entrar en el bucle de
+    promediado).
+
+
+5. ANÁLISIS EMPÍRICO
+------------------------------------------------------------------------------
+
+5.1. Algoritmo de Prim con grafo disperso (m = 4n)
+
+              n           t(n)          t(n)/n   t(n)/(n*log(n))        t(n)/n^2
+  (*)       250        62.7800      0.25112000     0.04548072(@)      0.00100448
+  (*)       500       223.9450      0.44789000     0.07207051         0.00089578
+  (*)      1000       464.8130      0.46481300     0.06728857         0.00046481
+           2000      1057.0000      0.52850000     0.06953122         0.00026425
+           4000      2408.0000      0.60200000     0.07258216         0.00015050
+           8000      4988.0000      0.62350000     0.06937647         0.00007794
+
+                                      C.subest           C.ajust      C.sobreest
+
+  Valor al que tiende la cota ajustada: 0.070
+
+Observaciones sobre grafo disperso:
+  - La cota subestimada t(n)/n crece progresivamente de forma logarítmica
+    (de 0.251 a 0.624), mientras que la sobrestimada t(n)/n^2 decrece de
+    manera continua hacia cero.
+
+  - La cota ajustada t(n)/(n*log(n)) se estabiliza en torno a 0.070 a partir
+    de n = 500, confirmando una complejidad Theta(n log n).
+
+  - El valor marcado con (@) en n = 250 (0.04548) es ligeramente inferior a
+    la constante porque un grafo disperso de 250 nodos ocupa unos pocos KB
+    y cabe por completo en la memoria caché L1/L2 durante las 1000
+    repeticiones del bucle de medición, mientras que a partir de n = 2000
+    se mide una única ejecución con la caché fría.
+
+
+5.2. Algoritmo de Prim con grafo denso (m = n(n-1)/2)
+
+              n           t(n)      t(n)/n^1.8          t(n)/n^2  t(n)/(n^2*log(n))
+            200       744.0000      0.05366844        0.01860000         0.00351055
+            400      2847.0000      0.05897657        0.01779375         0.00296985
+            800     11032.0000      0.06562847        0.01723750         0.00257868
+           1600     41376.0000      0.07068586        0.01616250         0.00219071
+           3200    164608.0000      0.08075715        0.01607500         0.00199172
+           6400    653108.0000      0.09201551        0.01594502         0.00181937
+
+                                      C.subest           C.ajust         C.sobreest
+
+  Valor al que tiende la cota ajustada: 0.016
+
+Observaciones sobre grafo denso:
+  - La cota subestimada t(n)/n^1.8 crece estrictamente en todas las filas
+    (de 0.0537 a 0.0920).
+
+  - La cota ajustada empírica t(n)/n^2 converge claramente hacia la
+    constante 0.0160 (pasando de 0.0186 en n = 200 a 0.0159 en n = 6400).
+
+  - La cota teórica de peor caso t(n)/(n^2*log(n)) decrece de forma
+    monótona (de 0.00351 a 0.00182), actuando en la práctica como cota
+    sobrestimada.
+
+
+6. CUESTIONES TEÓRICAS Y CONCLUSIONES
+------------------------------------------------------------------------------
+
+1) Comparación con la complejidad teórica O(m log n):
+   En grafos dispersos (m = 4n), el resultado experimental Theta(n log n)
+   coincide exactamente con la cota teórica O(m log n). Sin embargo, en
+   grafos densos (m = n(n-1)/2) la teoría acota el peor caso en
+   O(n^2 log n), mientras que empíricamente el algoritmo presenta un
+   comportamiento cuadrático Theta(n^2).
+
+2) Causas de la diferencia en grafos densos:
+   Esta mejora respecto al peor caso teórico se debe a dos factores propios
+   de la implementación sobre grafos con pesos aleatorios uniformes:
+
+   - Coste promedio O(1) de la inserción: en un montículo binario, el 75 %
+     de los nodos se sitúan en los dos últimos niveles. Al insertar aristas
+     con pesos aleatorios, la operación flotar apenas realiza uno o dos
+     intercambios de media, por lo que las Theta(n^2) inserciones tienen un
+     coste total Theta(n^2) y no Theta(n^2 log n).
+
+   - Parada temprana del bucle voraz: el bucle principal termina en cuanto
+     se añaden n - 1 aristas al árbol (cont < n - 1), sin necesidad de
+     vaciar el resto de aristas acumuladas en el montículo. Como las aristas
+     de menor peso aparecen repartidas uniformemente, basta con realizar
+     Theta(n log n) extracciones (eliminarMin, de coste O(log n)) para
+     conectar todos los vértices, con un coste total de Theta(n log^2 n) que
+     queda absorbido por el recorrido cuadrático de las listas de
+     adyacencia.
+
+3) Comparación frente a Prim con matriz de adyacencia (Theta(n^2)):
+   La implementación con listas de adyacencia y montículo compensa
+   claramente en grafos dispersos (m << n^2), ya que reduce la complejidad
+   temporal de Theta(n^2) a Theta(n log n) y evita almacenar una matriz de
+   n x n llena de valores infinitos.
+
+   Por el contrario, en grafos densos ambas versiones tienen orden
+   Theta(n^2), pero resulta preferible la versión clásica con matriz de
+   adyacencia al evitar la sobrecarga de memoria de los nodos enlazados y
+   el coste constante adicional de gestionar el montículo.
