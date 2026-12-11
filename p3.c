@@ -22,7 +22,7 @@ double microsegundos(void) {
 }
 
 double cota_sub_disperso(int n) {
-    return n;
+    return (double)n;
 }
 
 double cota_ajust_disperso(int n) {
@@ -30,19 +30,19 @@ double cota_ajust_disperso(int n) {
 }
 
 double cota_sobre_disperso(int n) {
-    return n * n;
+    return (double)n * n;
 }
 
 double cota_sub_denso(int n) {
-    return n * n;
+    return pow(n, 1.8);
 }
 
 double cota_ajust_denso(int n) {
-    return n * n * log(n);
+    return (double)n * n;
 }
 
 double cota_sobre_denso(int n) {
-    return pow(n, 2.5);
+    return (double)n * n * log(n);
 }
 
 void imprimirArbol(arista arbol[], int n) {
@@ -209,8 +209,8 @@ int main(void) {
                cota_sobre_disperso, "t(n)/n^2");
 
     medir_prim(iniDenso, 0, "Algoritmo de Prim con grafo denso",
-               200, 6400, cota_sub_denso, "t(n)/n^2",
-               cota_ajust_denso, "t(n)/(n^2*log(n))",
-               cota_sobre_denso, "t(n)/n^2.5");
+               200, 6400, cota_sub_denso, "t(n)/n^1.8",
+               cota_ajust_denso, "t(n)/n^2",
+               cota_sobre_denso, "t(n)/(n^2*log(n))");
     return 0;
 }
